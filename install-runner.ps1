@@ -6,7 +6,7 @@ param(
 
     [switch] $Upgrade,
 
-    [string] $Version = $(if ($env:CRONPULSER_RUNNER_VERSION) { $env:CRONPULSER_RUNNER_VERSION } else { "0.3.6" }),
+    [string] $Version = $(if ($env:CRONPULSER_RUNNER_VERSION) { $env:CRONPULSER_RUNNER_VERSION } else { "0.3.7" }),
     [string] $DownloadBaseUrl = $env:CRONPULSER_DOWNLOAD_BASE_URL,
     [string] $BinaryPath
 )

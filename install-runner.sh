@@ -5,7 +5,7 @@ set -eu
 # custom base URL uses the layout {base}/{version}/{file}.
 GITHUB_RELEASES_URL="https://github.com/cronpulser/cronpulser-runner/releases/download"
 DOWNLOAD_BASE_URL="${CRONPULSER_DOWNLOAD_BASE_URL:-}"
-VERSION="${CRONPULSER_RUNNER_VERSION:-0.3.6}"
+VERSION="${CRONPULSER_RUNNER_VERSION:-0.3.7}"
 BINARY_PATH=""
 SERVER=""
 TOKEN=""

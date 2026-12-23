@@ -2,7 +2,7 @@ module github.com/cronpulser/cronpulser-runner
 
 go 1.26.0
 
-toolchain go1.26.12
+toolchain go1.27.5
 
 require (
 	github.com/gorilla/websocket v1.5.3
