@@ -9,7 +9,7 @@ CronPulser owns scheduling. The runner executes only job keys registered in its
 local YAML configuration and returns lifecycle events, stdout, stderr, exit
 code, and duration.
 
-Current release: `0.3.5`. Documentation: https://cronpulser.com/docs/runner/
+Current release: `0.3.6`. Documentation: https://cronpulser.com/docs/runner/
 
 ## Build locally
 
@@ -17,7 +17,7 @@ From the repository root (requires Go 1.26 or later; `go.mod` pins the
 toolchain used for releases):
 
 ```bash
-VERSION=0.3.5 ./scripts/build.sh
+VERSION=0.3.6 ./scripts/build.sh
 ```
 
 This creates:
@@ -67,11 +67,11 @@ the release's `SHA256SUMS` file and refuses to execute the binary unless its
 SHA-256 digest matches. The customer command is:
 
 ```bash
-curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.5/install-runner.sh | \
+curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.6/install-runner.sh | \
 sudo sh -s -- \
   --server https://api.cronpulser.com \
   --token cp_runner_xxxxxxxxx \
-  --version 0.3.5
+  --version 0.3.6
 ```
 
 ## Install on Windows Server
@@ -80,11 +80,11 @@ Windows Server 2019, 2022, and 2025 on AMD64 are supported. Open PowerShell as
 Administrator and run:
 
 ```powershell
-Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.5/install-runner.ps1 -OutFile .\install-runner.ps1
+Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.6/install-runner.ps1 -OutFile .\install-runner.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-runner.ps1 `
   -Server https://api.cronpulser.com `
   -Token cp_runner_xxxxxxxxx `
-  -Version 0.3.5
+  -Version 0.3.6
 ```
 
 The installer verifies the release checksum, installs the binary under
@@ -116,8 +116,8 @@ push the tag `v{version}`.
 To package a release locally instead:
 
 ```bash
-VERSION=0.3.5 ./scripts/build.sh
-./scripts/package-release.sh 0.3.5 /tmp/cronpulser-downloads
+VERSION=0.3.6 ./scripts/build.sh
+./scripts/package-release.sh 0.3.6 /tmp/cronpulser-downloads
 ```
 
 The packaging script refuses to replace an existing version directory.
@@ -199,13 +199,13 @@ execution cache. No token is needed. The installer downloads and verifies the
 release, then the new binary runs `upgrade`:
 
 ```bash
-curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.5/install-runner.sh | \
-sudo sh -s -- --upgrade --version 0.3.5
+curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.6/install-runner.sh | \
+sudo sh -s -- --upgrade --version 0.3.6
 ```
 
 ```powershell
-Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.5/install-runner.ps1 -OutFile .\install-runner.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-runner.ps1 -Upgrade -Version 0.3.5
+Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.6/install-runner.ps1 -OutFile .\install-runner.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-runner.ps1 -Upgrade -Version 0.3.6
 ```
 
 `upgrade` first loads the existing `runner.yaml` with the new version and
