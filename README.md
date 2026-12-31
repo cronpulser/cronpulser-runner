@@ -1,7 +1,7 @@
 # CronPulser Runner
 
 The CronPulser Runner is an independent Go module that executes approved local
-scripts on Linux and Windows Server machines. It opens an outbound authenticated
+scripts on Linux, macOS and Windows Server machines. It opens an outbound authenticated
 WebSocket connection to CronPulser over port 443; no inbound port, public IP
 address, SSH credential, or remote shell is required.
 
@@ -9,7 +9,7 @@ CronPulser owns scheduling. The runner executes only job keys registered in its
 local YAML configuration and returns lifecycle events, stdout, stderr, exit
 code, and duration.
 
-Current release: `0.3.7`. Documentation: https://cronpulser.com/docs/runner/
+Current release: `0.3.8`. Documentation: https://cronpulser.com/docs/runner/
 
 ## Build locally
 
@@ -17,7 +17,7 @@ From the repository root (requires Go 1.26 or later; `go.mod` pins the
 toolchain used for releases):
 
 ```bash
-VERSION=0.3.7 ./scripts/build.sh
+VERSION=0.3.8 ./scripts/build.sh
 ```
 
 This creates:
@@ -25,6 +25,8 @@ This creates:
 ```text
 dist/cronpulser-runner-linux-amd64
 dist/cronpulser-runner-linux-arm64
+dist/cronpulser-runner-darwin-amd64
+dist/cronpulser-runner-darwin-arm64
 dist/cronpulser-runner-windows-amd64.exe
 ```
 
@@ -33,6 +35,8 @@ Choose the binary matching `uname -m`:
 ```text
 x86_64  -> cronpulser-runner-linux-amd64
 aarch64 -> cronpulser-runner-linux-arm64
+macOS on Apple Silicon -> cronpulser-runner-darwin-arm64
+macOS on Intel -> cronpulser-runner-darwin-amd64
 Windows Server AMD64 -> cronpulser-runner-windows-amd64.exe
 ```
 
@@ -67,11 +71,54 @@ the release's `SHA256SUMS` file and refuses to execute the binary unless its
 SHA-256 digest matches. The customer command is:
 
 ```bash
-curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.7/install-runner.sh | \
+curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.8/install-runner.sh | \
 sudo sh -s -- \
   --server https://api.cronpulser.com \
   --token cp_runner_xxxxxxxxx \
-  --version 0.3.7
+  --version 0.3.8
+```
+
+## Install on macOS
+
+macOS 13 or later is supported, on Apple Silicon and Intel. Use the same shell
+installer command as on Linux, from an administrator account. With a locally
+built binary:
+
+```bash
+./install-runner.sh \
+  --server https://api.cronpulser.com \
+  --token cp_runner_xxxxxxxxx \
+  --binary-path ./dist/cronpulser-runner-darwin-arm64
+```
+
+Installation creates the hidden `_cronpulser` service account and the launchd
+service `com.cronpulser.runner`, which starts with the Mac, before anyone signs
+in. The configuration is `/etc/cronpulser/runner.yaml`, as on Linux.
+
+```bash
+sudo cronpulser-runner status
+sudo tail -f /var/log/cronpulser/runner.log
+sudo -u _cronpulser /usr/local/bin/cronpulser-runner validate
+sudo launchctl kickstart -k system/com.cronpulser.runner   # restart
+```
+
+Things that differ from a Linux server:
+
+- A sleeping Mac is offline, and runs that come due meanwhile are recorded as
+  failed. Turn off automatic sleep on a Mac that runs scheduled jobs.
+- Jobs run as `_cronpulser`, which cannot read your home folder. Keep scripts
+  in a folder such as `/opt/cronpulser/scripts`.
+- `PATH` includes the Homebrew folders. `HOME` is `/var/empty`; set your own in
+  a script that needs one.
+
+To uninstall:
+
+```bash
+sudo launchctl bootout system/com.cronpulser.runner
+sudo rm -f /Library/LaunchDaemons/com.cronpulser.runner.plist /usr/local/bin/cronpulser-runner /usr/local/bin/cronpulser-runner.previous
+sudo rm -rf /etc/cronpulser /var/db/cronpulser /var/log/cronpulser
+sudo dscl . -delete /Users/_cronpulser
+sudo dscl . -delete /Groups/_cronpulser
 ```
 
 ## Install on Windows Server
@@ -80,11 +127,11 @@ Windows Server 2019, 2022, and 2025 on AMD64 are supported. Open PowerShell as
 Administrator and run:
 
 ```powershell
-Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.7/install-runner.ps1 -OutFile .\install-runner.ps1
+Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.8/install-runner.ps1 -OutFile .\install-runner.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-runner.ps1 `
   -Server https://api.cronpulser.com `
   -Token cp_runner_xxxxxxxxx `
-  -Version 0.3.7
+  -Version 0.3.8
 ```
 
 The installer verifies the release checksum, installs the binary under
@@ -100,7 +147,7 @@ installer.
 
 From 0.3.3 on, releases are built by GitHub Actions from a `v*` tag
 (`.github/workflows/release.yml`). The workflow runs the tests, builds the
-three binaries, writes `SHA256SUMS`, records build provenance, and publishes
+binaries, writes `SHA256SUMS`, records build provenance, and publishes
 everything with both installers as a GitHub Release.
 
 Verify that a downloaded binary was built by this repository's workflow:
@@ -116,8 +163,8 @@ push the tag `v{version}`.
 To package a release locally instead:
 
 ```bash
-VERSION=0.3.7 ./scripts/build.sh
-./scripts/package-release.sh 0.3.7 /tmp/cronpulser-downloads
+VERSION=0.3.8 ./scripts/build.sh
+./scripts/package-release.sh 0.3.8 /tmp/cronpulser-downloads
 ```
 
 The packaging script refuses to replace an existing version directory.
@@ -128,7 +175,7 @@ Edit `/etc/cronpulser/runner.yaml` as root (`sudo nano /etc/cronpulser/runner.ya
 on Windows, edit `C:\ProgramData\CronPulser\runner.yaml` from an Administrator
 session. A fresh installation contains `jobs: {}`: replace that line with your
 jobs instead of adding a second `jobs:` key. A step-by-step first test job for
-Linux and Windows is in the
+Linux, macOS and Windows is in the
 [setup guide](https://cronpulser.com/docs/runner/#first-job-linux).
 
 
@@ -199,13 +246,13 @@ execution cache. No token is needed. The installer downloads and verifies the
 release, then the new binary runs `upgrade`:
 
 ```bash
-curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.7/install-runner.sh | \
-sudo sh -s -- --upgrade --version 0.3.7
+curl -fsSL https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.8/install-runner.sh | \
+sudo sh -s -- --upgrade --version 0.3.8
 ```
 
 ```powershell
-Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.7/install-runner.ps1 -OutFile .\install-runner.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-runner.ps1 -Upgrade -Version 0.3.7
+Invoke-WebRequest https://github.com/cronpulser/cronpulser-runner/releases/download/v0.3.8/install-runner.ps1 -OutFile .\install-runner.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-runner.ps1 -Upgrade -Version 0.3.8
 ```
 
 `upgrade` first loads the existing `runner.yaml` with the new version and
@@ -289,16 +336,16 @@ This also deletes `C:\ProgramData\CronPulser\scripts`; copy your scripts
 elsewhere first to keep them.
 
 Running the installer again without `--upgrade` does not upgrade a Runner:
-on Linux it registers a new Runner and rewrites `runner.yaml`, on Windows it
+on Linux and macOS it registers a new Runner and rewrites `runner.yaml`, on Windows it
 stops because the service exists. Use [Upgrade](#upgrade) instead.
 
 ## Security boundaries
 
 - Only absolute, executable paths registered in `runner.yaml` can run.
-- The service runs as the unprivileged `cronpulser` system user on Linux and
-  `LocalService` on Windows.
-- On Linux, `runner.yaml` (which holds the permanent secret and the job
-  allowlist) is owned by root and readable only by the `cronpulser` group
+- The service runs as the unprivileged `cronpulser` system user on Linux,
+  `_cronpulser` on macOS, and `LocalService` on Windows.
+- On Linux and macOS, `runner.yaml` (which holds the permanent secret and the job
+  allowlist) is owned by root and readable only by the service group
   (mode `0640`), so jobs running as the service account cannot add commands.
   Installations made before 0.3.2 can apply the same ownership with
   `sudo chown root:cronpulser /etc/cronpulser/runner.yaml && sudo chmod 0640 /etc/cronpulser/runner.yaml`.

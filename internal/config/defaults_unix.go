@@ -4,11 +4,17 @@ package config
 
 import (
 	"os"
+	"runtime"
 )
 
 func defaultConfigPath() string { return "/etc/cronpulser/runner.yaml" }
 
-func defaultCachePath() string { return "/var/lib/cronpulser/executions.json" }
+func defaultCachePath() string {
+	if runtime.GOOS == "darwin" {
+		return "/var/db/cronpulser/executions.json"
+	}
+	return "/var/lib/cronpulser/executions.json"
+}
 
 func validateExecutable(info os.FileInfo) error {
 	if info.IsDir() || info.Mode().Perm()&0111 == 0 {

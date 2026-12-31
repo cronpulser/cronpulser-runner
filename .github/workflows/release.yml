@@ -29,13 +29,15 @@ jobs:
       - name: Checksums
         run: |
           cd dist
-          sha256sum cronpulser-runner-linux-amd64 cronpulser-runner-linux-arm64 cronpulser-runner-windows-amd64.exe > SHA256SUMS
+          sha256sum cronpulser-runner-linux-amd64 cronpulser-runner-linux-arm64 cronpulser-runner-darwin-amd64 cronpulser-runner-darwin-arm64 cronpulser-runner-windows-amd64.exe > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
             dist/cronpulser-runner-linux-amd64
             dist/cronpulser-runner-linux-arm64
+            dist/cronpulser-runner-darwin-amd64
+            dist/cronpulser-runner-darwin-arm64
             dist/cronpulser-runner-windows-amd64.exe
       - name: Publish the GitHub Release
         env:
@@ -43,5 +45,6 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
             dist/cronpulser-runner-linux-amd64 dist/cronpulser-runner-linux-arm64 \
+            dist/cronpulser-runner-darwin-amd64 dist/cronpulser-runner-darwin-arm64 \
             dist/cronpulser-runner-windows-amd64.exe dist/SHA256SUMS \
             install-runner.sh install-runner.ps1

@@ -18,14 +18,26 @@ jobs:
           go-version-file: go.mod
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
-      - name: Vet (Linux and Windows)
+      - name: Vet (Linux, macOS and Windows)
         run: |
           go vet ./...
+          GOOS=darwin go vet ./...
           GOOS=windows go vet ./...
       - name: Test
         run: go test -race ./...
-      - name: Vulnerability scan (Linux and Windows)
+      - name: Vulnerability scan (Linux, macOS and Windows)
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           govulncheck ./...
+          GOOS=darwin govulncheck ./...
           GOOS=windows govulncheck ./...
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test -race ./...

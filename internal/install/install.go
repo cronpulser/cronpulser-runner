@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux || darwin
 
 package install
 
@@ -9,19 +9,16 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/cronpulser/cronpulser-runner/internal/config"
 )
 
-const (
-	DefaultBinaryPath = "/usr/local/bin/cronpulser-runner"
-	DefaultUnitPath   = "/etc/systemd/system/cronpulser-runner.service"
-	DefaultStateDir   = "/var/lib/cronpulser"
-)
+// The service account and the service manager (systemd or launchd) are in
+// service_linux.go and service_darwin.go; the steps here are shared.
+
+const DefaultBinaryPath = "/usr/local/bin/cronpulser-runner"
 
 func command(name string, arguments ...string) error {
 	cmd := exec.Command(name, arguments...)
@@ -30,13 +27,6 @@ func command(name string, arguments ...string) error {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	return nil
-}
-
-func ensureUser() error {
-	if _, err := user.Lookup("cronpulser"); err == nil {
-		return nil
-	}
-	return command("useradd", "--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "cronpulser")
 }
 
 func copyBinary(destination string) error {
@@ -51,7 +41,7 @@ func copyBinary(destination string) error {
 }
 
 func chown(path string) error {
-	account, err := user.Lookup("cronpulser")
+	account, err := user.Lookup(serviceUser)
 	if err != nil {
 		return err
 	}
@@ -61,9 +51,6 @@ func chown(path string) error {
 }
 
 func Install(options Options) error {
-	if runtime.GOOS != "linux" {
-		return errors.New("system installation currently supports Linux only")
-	}
 	if os.Geteuid() != 0 {
 		return errors.New("install must be run as root (use sudo)")
 	}
@@ -85,8 +72,10 @@ func Install(options Options) error {
 	if options.StateDir == "" {
 		options.StateDir = DefaultStateDir
 	}
-	if _, err := exec.LookPath("systemctl"); err != nil && options.StartService {
-		return errors.New("systemctl is required")
+	if options.StartService {
+		if err := requireServiceManager(); err != nil {
+			return err
+		}
 	}
 	if err := ensureUser(); err != nil {
 		return err
@@ -108,7 +97,7 @@ func Install(options Options) error {
 	if err := config.Save(options.ConfigPath, cfg); err != nil {
 		return err
 	}
-	account, err := user.Lookup("cronpulser")
+	account, err := user.Lookup(serviceUser)
 	if err != nil {
 		return err
 	}
@@ -127,30 +116,11 @@ func Install(options Options) error {
 	if err := os.Chmod(filepath.Dir(options.ConfigPath), 0750); err != nil {
 		return err
 	}
-	unit := fmt.Sprintf(`[Unit]
-Description=CronPulser Runner
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=cronpulser
-Group=cronpulser
-ExecStart=%s run --config %s
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-`, options.BinaryPath, options.ConfigPath)
-	if err := os.WriteFile(options.UnitPath, []byte(unit), 0644); err != nil {
-		return fmt.Errorf("write systemd unit: %w", err)
+	if err := writeService(options); err != nil {
+		return err
 	}
 	if options.StartService {
-		if err := command("systemctl", "daemon-reload"); err != nil {
-			return err
-		}
-		if err := command("systemctl", "enable", "--now", "cronpulser-runner.service"); err != nil {
+		if err := startService(options.UnitPath); err != nil {
 			return err
 		}
 	}
@@ -162,9 +132,6 @@ WantedBy=multi-user.target
 // credential in the existing config. Locally registered jobs and the execution
 // cache remain unchanged.
 func Rotate(options RotateOptions) error {
-	if runtime.GOOS != "linux" {
-		return errors.New("credential rotation currently supports Linux only")
-	}
 	if os.Geteuid() != 0 {
 		return errors.New("rotate must be run as root (use sudo)")
 	}
@@ -190,10 +157,10 @@ func Rotate(options RotateOptions) error {
 		return fmt.Errorf("save rotated credentials: %w", err)
 	}
 	if options.RestartService {
-		if _, err := exec.LookPath("systemctl"); err != nil {
-			return errors.New("systemctl is required")
+		if err := requireServiceManager(); err != nil {
+			return err
 		}
-		if err := command("systemctl", "restart", "cronpulser-runner.service"); err != nil {
+		if err := restartService(); err != nil {
 			return err
 		}
 	}
@@ -205,9 +172,6 @@ func Rotate(options RotateOptions) error {
 // service. The config, credentials, jobs and execution cache are not touched.
 // If the service does not stay running, the previous binary is restored.
 func Upgrade(options UpgradeOptions) error {
-	if runtime.GOOS != "linux" {
-		return errors.New("upgrade currently supports Linux only")
-	}
 	if os.Geteuid() != 0 {
 		return errors.New("upgrade must be run as root (use sudo)")
 	}
@@ -232,8 +196,8 @@ func Upgrade(options UpgradeOptions) error {
 		return errors.New("run upgrade from the downloaded binary, not the installed one")
 	}
 	if options.RestartService {
-		if _, err := exec.LookPath("systemctl"); err != nil {
-			return errors.New("systemctl is required")
+		if err := requireServiceManager(); err != nil {
+			return err
 		}
 	}
 	previousVersion := installedVersion(options.BinaryPath)
@@ -249,30 +213,12 @@ func Upgrade(options UpgradeOptions) error {
 			if restoreErr := copyFile(previous, options.BinaryPath); restoreErr != nil {
 				return fmt.Errorf("%w; restoring the previous binary also failed: %v", err, restoreErr)
 			}
-			if restartErr := command("systemctl", "restart", "cronpulser-runner.service"); restartErr != nil {
+			if restartErr := restartService(); restartErr != nil {
 				return fmt.Errorf("%w; previous binary restored but the service did not restart: %v", err, restartErr)
 			}
-			return fmt.Errorf("%w; previous version %s restored and restarted (see journalctl -u cronpulser-runner)", err, previousVersion)
+			return fmt.Errorf("%w; previous version %s restored and restarted (see %s)", err, previousVersion, logLocation)
 		}
 	}
 	fmt.Printf("CronPulser Runner upgraded\nVersion: %s -> %s\nConfig unchanged: %s\nPrevious binary: %s\n", previousVersion, options.Version, options.ConfigPath, previous)
 	return nil
-}
-
-func restartAndWatch() error {
-	if err := command("systemctl", "restart", "cronpulser-runner.service"); err != nil {
-		return err
-	}
-	deadline := time.Now().Add(upgradeHealthWindow)
-	for time.Now().Before(deadline) {
-		time.Sleep(500 * time.Millisecond)
-		if err := exec.Command("systemctl", "is-active", "--quiet", "cronpulser-runner.service").Run(); err != nil {
-			return errors.New("the upgraded service did not stay running")
-		}
-	}
-	return nil
-}
-
-func Status() error {
-	return command("systemctl", "is-active", "cronpulser-runner.service")
 }

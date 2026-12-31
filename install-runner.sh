@@ -5,7 +5,7 @@ set -eu
 # custom base URL uses the layout {base}/{version}/{file}.
 GITHUB_RELEASES_URL="https://github.com/cronpulser/cronpulser-runner/releases/download"
 DOWNLOAD_BASE_URL="${CRONPULSER_DOWNLOAD_BASE_URL:-}"
-VERSION="${CRONPULSER_RUNNER_VERSION:-0.3.7}"
+VERSION="${CRONPULSER_RUNNER_VERSION:-0.3.8}"
 BINARY_PATH=""
 SERVER=""
 TOKEN=""
@@ -49,16 +49,19 @@ else
   RELEASE_URL="$GITHUB_RELEASES_URL/v$VERSION"
 fi
 
-if [ "$(uname -s)" != "Linux" ]; then
-  echo "CronPulser Runner currently supports Linux only." >&2
-  exit 1
-fi
+case "$(uname -s)" in
+  Linux) OS=linux ;;
+  Darwin) OS=darwin ;;
+  *) echo "This installer supports Linux and macOS. On Windows Server, use install-runner.ps1." >&2; exit 1 ;;
+esac
 
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
   *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
+# A Terminal running under Rosetta reports x86_64 on Apple Silicon.
+if [ "$OS" = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then ARCH=arm64; fi
 
 TEMP_DIR=""
 cleanup() {
@@ -83,7 +86,7 @@ if [ -n "$BINARY_PATH" ]; then
 else
   TEMP_DIR=$(mktemp -d)
   RUNNER_BINARY="$TEMP_DIR/cronpulser-runner"
-  FILE_NAME="cronpulser-runner-linux-$ARCH"
+  FILE_NAME="cronpulser-runner-$OS-$ARCH"
   URL="$RELEASE_URL/$FILE_NAME"
   CHECKSUM_URL="$RELEASE_URL/SHA256SUMS"
   CHECKSUM_FILE="$TEMP_DIR/SHA256SUMS"

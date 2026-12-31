@@ -11,6 +11,7 @@ import (
 	"github.com/cronpulser/cronpulser-runner/internal/client"
 	"github.com/cronpulser/cronpulser-runner/internal/config"
 	installer "github.com/cronpulser/cronpulser-runner/internal/install"
+	"github.com/cronpulser/cronpulser-runner/internal/logfile"
 	"github.com/cronpulser/cronpulser-runner/internal/runservice"
 )
 
@@ -55,7 +56,7 @@ func rotateCommand(arguments []string) error {
 	flags := flag.NewFlagSet("rotate", flag.ContinueOnError)
 	token := flags.String("token", "", "one-time credential rotation token")
 	configPath := flags.String("config", config.DefaultPath, "configuration path")
-	skipService := flags.Bool("skip-service", false, "update credentials without restarting systemd (development only)")
+	skipService := flags.Bool("skip-service", false, "update credentials without restarting the service (development only)")
 	if err := flags.Parse(arguments); err != nil {
 		return err
 	}
@@ -79,9 +80,9 @@ func installCommand(arguments []string) error {
 	token := flags.String("token", "", "one-time installation token")
 	configPath := flags.String("config", config.DefaultPath, "configuration path")
 	binaryPath := flags.String("binary-destination", installer.DefaultBinaryPath, "installed binary path")
-	unitPath := flags.String("systemd-unit", installer.DefaultUnitPath, "systemd unit path")
+	unitPath := flags.String("systemd-unit", installer.DefaultUnitPath, "service definition path (systemd unit, or launchd plist on macOS)")
 	stateDir := flags.String("state-dir", installer.DefaultStateDir, "persistent state directory")
-	skipService := flags.Bool("skip-service", false, "write files without enabling systemd (development only)")
+	skipService := flags.Bool("skip-service", false, "write files without starting the service (development only)")
 	if err := flags.Parse(arguments); err != nil {
 		return err
 	}
@@ -91,8 +92,16 @@ func installCommand(arguments []string) error {
 func runCommand(arguments []string) error {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	configPath := flags.String("config", config.DefaultPath, "configuration path")
+	logPath := flags.String("log-file", "", "write the log to this file, with size-based rotation, instead of standard error")
 	if err := flags.Parse(arguments); err != nil {
 		return err
+	}
+	if *logPath != "" {
+		writer, err := logfile.Open(*logPath)
+		if err != nil {
+			return fmt.Errorf("open log file: %w", err)
+		}
+		log.SetOutput(writer)
 	}
 	cfg, err := config.Load(*configPath)
 	if err != nil {

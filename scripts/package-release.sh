@@ -24,8 +24,8 @@ if [ -e "$VERSION_DIR" ]; then
   exit 1
 fi
 
-for ARCH in amd64 arm64; do
-  BINARY="$PROJECT_DIR/dist/cronpulser-runner-linux-$ARCH"
+for PLATFORM in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+  BINARY="$PROJECT_DIR/dist/cronpulser-runner-$PLATFORM"
   if [ ! -f "$BINARY" ]; then
     echo "Missing $BINARY; run VERSION=$VERSION ./scripts/build.sh first." >&2
     exit 1
@@ -38,8 +38,8 @@ if [ ! -f "$WINDOWS_BINARY" ]; then
 fi
 
 mkdir -p "$VERSION_DIR"
-for ARCH in amd64 arm64; do
-  cp "$PROJECT_DIR/dist/cronpulser-runner-linux-$ARCH" "$VERSION_DIR/"
+for PLATFORM in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+  cp "$PROJECT_DIR/dist/cronpulser-runner-$PLATFORM" "$VERSION_DIR/"
 done
 cp "$WINDOWS_BINARY" "$VERSION_DIR/"
 cp "$PROJECT_DIR/install-runner.sh" "$RELEASE_ROOT/install-runner.sh"
@@ -47,7 +47,7 @@ cp "$PROJECT_DIR/install-runner.ps1" "$RELEASE_ROOT/install-runner.ps1"
 
 (
   cd "$VERSION_DIR"
-  sha256sum cronpulser-runner-linux-amd64 cronpulser-runner-linux-arm64 cronpulser-runner-windows-amd64.exe > SHA256SUMS
+  sha256sum cronpulser-runner-linux-amd64 cronpulser-runner-linux-arm64 cronpulser-runner-darwin-amd64 cronpulser-runner-darwin-arm64 cronpulser-runner-windows-amd64.exe > SHA256SUMS
 )
 
 echo "Packaged immutable runner release $VERSION in $VERSION_DIR"
